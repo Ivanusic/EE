@@ -1,0 +1,16 @@
+# Generated per-design output (re-creatable with `make all NAME=...`).
+projects/
+
+# Large vendored binary (fetched by scripts/setup_env.sh).
+scripts/vendor/*.jar
+
+# Python / SKiDL byproducts.
+__pycache__/
+*.pyc
+*.erc
+*_sklib.py
+freerouting.json
+
+# Logs (SKiDL drops <script>.log and a logs/ dir alongside .erc)
+*.log
+logs/

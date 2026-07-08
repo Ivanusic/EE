@@ -1,0 +1,13 @@
+WARNING: KICAD6_SYMBOL_DIR environment variable is missing, so the default KiCad symbol libraries won't be searched. @ [D:\Claude\EE\<frozen importlib._bootstrap_external>:940=>D:\Claude\EE\<frozen importlib._bootstrap>:241]
+WARNING: KICAD7_SYMBOL_DIR environment variable is missing, so the default KiCad symbol libraries won't be searched. @ [D:\Claude\EE\<frozen importlib._bootstrap_external>:940=>D:\Claude\EE\<frozen importlib._bootstrap>:241]
+WARNING: fp-lib-table file was not found. Component footprints are not available.
+WARNING: fp-lib-table file was not found. Component footprints are not available.
+WARNING: fp-lib-table file was not found. Component footprints are not available.
+WARNING: fp-lib-table file was not found. Component footprints are not available.
+WARNING: Missing tag on R instantiated at C:\Users\User\AppData\Local\Temp\probe_pcb.py:16.
+WARNING: Random tag 1IA4f3XmPt generated for R.
+WARNING: Missing tag on LED instantiated at C:\Users\User\AppData\Local\Temp\probe_pcb.py:17.
+WARNING: Random tag UXkp70TW1p generated for LED.
+WARNING: Missing tag on Battery_Cell instantiated at C:\Users\User\AppData\Local\Temp\probe_pcb.py:18.
+WARNING: Random tag ESMQcL4C5r generated for Battery_Cell.
+WARNING: Missing tag on  instantiated at D:\Claude\EE\<frozen importlib._bootstrap>:241.

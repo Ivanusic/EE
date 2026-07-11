@@ -240,6 +240,66 @@ emitting `PWR_FLAG`/power symbols on VCC/VEE/GND to also silence the ERC
 
 ## Changelog
 
+### 2026-07-11 — Repo moved to C:, non-admin re-install, io_controller design
+The repo moved from `D:\Claude\EE` to `C:\Claude\EE` on a machine with only a
+`C:` drive and no admin rights — none of the tooling from §6/§7 was present.
+Re-ran the equivalent of `setup_env.sh` by hand and hit two new failure modes
+neither the script nor §2's fixes covered:
+
+1. **Non-admin winget installs land under `%LOCALAPPDATA%\Programs\KiCad`**,
+   not `C:\Program Files\KiCad\<ver>`. `pcbtc.KICAD_ROOT` detection now also
+   checks `%LOCALAPPDATA%\Programs\KiCad\{10.0,9.0}`. The junction fix in §2
+   item 1 needs write access to `C:\Program Files\KiCad\9.0`, which a
+   non-admin user doesn't have — `pcbtc._shim_kinet2pcb_pcbnew_discovery()`
+   replaces it with an in-process `os.path.isdir` shim scoped to that one
+   hardcoded path (pcbnew is already cached in `sys.modules` by the time
+   kinet2pcb imports it, so the sys.path additions kinet2pcb makes are moot).
+2. **The headless pcbnew assert (§2, last paragraph) actually blocks forever
+   in this environment**, confirming `errors/what_went_wrong.md`'s theory:
+   a `wxApp` context exists (pulled in somewhere in the skidl/matplotlib
+   import chain) so the assert routes to a modal dialog with nobody to
+   service it. Tested up to a 10-minute hard hang. **Fix:** `import wx;
+   wx.DisableAsserts()` before the first `pcbnew` import, now in
+   `pcbtc.setup_env()`. This is the real fix `what_went_wrong.md` was
+   looking for — cheaper than avoiding background/detached execution
+   contexts, and it's a one-line call, not an environment workaround.
+
+With both fixes, the full chain (netlist → board → route → check → fab →
+preview → schematic) ran in the foreground with no special handling needed.
+
+Built `circuits/io_controller.py` from `io_controller_architecture.md`
+(ADR-001): NXP S32K344 + FS26 Safety SBC, CAN TVS/choke/termination, a
+reusable `universal_gp_channel()` called 8× (PROFET BTS7008-2EPA high-side
+outputs, per-channel command + current-sense pins back to the MCU), 24LC256
+EEPROM, SWD, status LEDs. S32K344/FS26/BTS7008-2EPA aren't in the stock KiCad
+symbol libraries, so `scripts/gen_custom_symbols.py` generates
+`libs/io_controller_parts.kicad_sym` (simplified rectangular symbols with only
+the pins this design uses — not full vendor pinouts). Result: 38 footprints,
+fully routed (656 track/via segments, 0 ratsnest), **0 DRC errors**, 12
+advisory ERC warnings (the usual drive-current noise). Also generated the
+labels-only `.kicad_sch` (§8) and confirmed it opens/exports/ERCs cleanly —
+which surfaced two more gotchas, now fixed:
+
+3. **A raw absolute path as a SKiDL `Part()` lib argument serializes into a
+   broken `lib_id`** (`C:\...\io_controller_parts:FS26` — the drive-letter
+   colon collides with the nickname separator), which fails `kicad-cli sch
+   export`. **Fix:** append the custom lib's directory to
+   `skidl.lib_search_paths[tool]` and reference it by short nickname instead,
+   same as the stock "Device" / "Power_Protection" libs.
+4. **SKiDL's per-library pickle cache is keyed by the resolved absolute file
+   path, not by how you referenced it** — a stale pickle from an earlier
+   path-based load kept re-serializing the old broken `lib_id` even after
+   switching to the nickname. Cache lives at
+   `%APPDATA%\skidl\lib_pickle_dir\<libname>_<tool>_<hash>.pkl`; delete it
+   after changing how a custom lib is referenced.
+5. Registering a custom symbol lib in `%APPDATA%\kicad\{9.0,10.0}\sym-lib-table`
+   (copy the KiCad-provided template, which already lists every stock lib via
+   `${KICAD10_SYMBOL_DIR}`, and append one more `(lib ...)` entry) drops
+   `kicad-cli sch erc` violations on a labels-only sheet from 70 to 40 — the
+   remainder (38 "lib_symbol_mismatch" + 2 "power_pin_not_driven") are
+   labels-only-sheet noise (embedded vs. table-resolved symbol property
+   diffs; an unloaded 5V rail with no PWR_FLAG), not real defects.
+
 ### 2026-07-06 — Op-amp design + viewable schematic spike
 - Built `circuits/opamp_gain_stages.py`: three non-inverting TL071 stages
   (gains 1/2/4) on shared VCC/VEE/GND rails with per-op-amp 100nF decoupling and

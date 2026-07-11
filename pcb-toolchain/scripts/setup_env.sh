@@ -18,8 +18,11 @@ FREEROUTING_VER="1.9.0"   # runs on Java 11+; 2.x needs Java 25
 log() { echo -e "\n=== $* ==="; }
 
 detect_kicad_root() {
-  for c in "D:/Apps/KiCad" "C:/Program Files/KiCad/10.0" "C:/Program Files/KiCad/9.0"; do
-    [ -x "$c/bin/python.exe" ] && { echo "$c"; return; }
+  local lad
+  lad="$(cygpath -u "${LOCALAPPDATA:-}" 2>/dev/null || echo "${LOCALAPPDATA:-}")"
+  for c in "D:/Apps/KiCad" "C:/Program Files/KiCad/10.0" "C:/Program Files/KiCad/9.0" \
+           "$lad/Programs/KiCad/10.0" "$lad/Programs/KiCad/9.0"; do
+    [ -n "$c" ] && [ -x "$c/bin/python.exe" ] && { echo "$c"; return; }
   done
   return 1
 }
@@ -52,13 +55,18 @@ echo "freerouting.jar: $(du -h "$VENDOR/freerouting.jar" | cut -f1)"
 
 # FIX 1: kinet2pcb hardcodes C:\Program Files\KiCad\<ver> to locate pcbnew and
 # only knows versions 5.0-9.0. A junction named 9.0 -> our KiCad lets it find
-# pcbnew (which is already importable under KiCad's own Python).
+# pcbnew (which is already importable under KiCad's own Python). Requires
+# write access to C:\Program Files, i.e. an admin shell -- on a non-admin
+# machine this best-effort attempt is expected to fail silently and that's
+# fine: pcbtc.setup_env()'s os.path.isdir shim covers the same case without
+# needing the junction (see TRUTH.md's 2026-07-11 entry).
 if [ "$(uname -o 2>/dev/null || echo)" = "Msys" ] || [[ "${OS:-}" == Windows* ]]; then
   LINK="C:/Program Files/KiCad/9.0"
   if [ ! -e "$LINK" ]; then
-    log "Creating junction $LINK -> $KICAD_ROOT (for kinet2pcb)"
-    cmd //c mklink //J "C:\\Program Files\\KiCad\\9.0" "$(cygpath -w "$KICAD_ROOT")" || \
-      powershell -NoProfile -Command "New-Item -ItemType Junction -Path 'C:\\Program Files\\KiCad\\9.0' -Target '$(cygpath -w "$KICAD_ROOT")'"
+    log "Creating junction $LINK -> $KICAD_ROOT (for kinet2pcb; best-effort, needs admin)"
+    ( cmd //c mklink //J "C:\\Program Files\\KiCad\\9.0" "$(cygpath -w "$KICAD_ROOT")" || \
+      powershell -NoProfile -Command "New-Item -ItemType Junction -Path 'C:\\Program Files\\KiCad\\9.0' -Target '$(cygpath -w "$KICAD_ROOT")'" ) || \
+      echo "  (skipped: no write access to C:\\Program Files -- not fatal, pcbtc.py has a fallback)"
   fi
 fi
 
